@@ -24,6 +24,7 @@ type Config struct {
 	FamilyID            string          `yaml:"family_id"`
 	DryRun              bool            `yaml:"-"`
 	ImmichURL           string          `yaml:"immich_url"`
+	ImmichAllowedMajors []int           `yaml:"immich_allowed_majors"`
 	AdminKeyEnv         string          `yaml:"admin_key_env"`
 	AdminKey            string          `yaml:"-"`
 	SourceRoot          string          `yaml:"source_root"`
@@ -53,7 +54,7 @@ func Load(path string) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
-	c := Config{DryRun: true}
+	c := Config{DryRun: true, ImmichAllowedMajors: []int{3, 4}}
 	dec := yaml.NewDecoder(strings.NewReader(string(b)))
 	dec.KnownFields(true)
 	if err := dec.Decode(&c); err != nil {
@@ -116,6 +117,14 @@ func (c Config) Validate() error {
 	u, err := url.Parse(c.ImmichURL)
 	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") || u.User != nil || u.RawQuery != "" || u.Fragment != "" || strings.TrimRight(u.Path, "/") != "/api" {
 		return errors.New("immich_url must be an http(s) URL ending in /api")
+	}
+	if len(c.ImmichAllowedMajors) == 0 {
+		return errors.New("immich_allowed_majors must contain at least one major version")
+	}
+	for _, major := range c.ImmichAllowedMajors {
+		if major < 1 {
+			return errors.New("immich_allowed_majors must contain only positive integers")
+		}
 	}
 	if c.Database == "" || !filepath.IsAbs(c.Database) {
 		return errors.New("database must be an absolute path")

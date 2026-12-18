@@ -29,6 +29,10 @@ together_user_id: ""
 # suffix. A Compose service name works when both containers share a network.
 immich_url: http://immich-server:2283/api
 
+# This list replaces the default allowed majors. To allow a future major,
+# add its number here and restart the bridge. For example, to allow only v5:
+# immich_allowed_majors: [5]
+
 # Name of an environment variable containing an Immich administrator API key.
 # The bridge uses it to inspect recipient libraries, request library scans, and
 # start sidecar discovery when an XMP is added after media import. Give that key
