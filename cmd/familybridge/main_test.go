@@ -5,12 +5,34 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/0x464e/immich-family-bridge/internal/immich/httpclient"
 	"github.com/0x464e/immich-family-bridge/internal/reconcile"
 )
+
+func TestImmichVersionCheckUsesConfiguredMajors(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/server/version" {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write([]byte(`{"major":5,"minor":1,"patch":0}`))
+	}))
+	defer server.Close()
+
+	api := httpclient.New(server.URL)
+	if _, err := checkImmichVersion(t.Context(), api, []int{3, 4}); err == nil {
+		t.Fatal("accepted a major excluded by configuration")
+	}
+	if version, err := checkImmichVersion(t.Context(), api, []int{5}); version != "5.1.0" || err != nil {
+		t.Fatalf("configured server version not accepted: version=%q, error=%v", version, err)
+	}
+}
 
 func TestPollingRunsImmediatelyAndContinues(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())

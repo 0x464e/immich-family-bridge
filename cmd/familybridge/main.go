@@ -4,11 +4,14 @@ import (
 	"context"
 	"errors"
 	"flag"
+	"fmt"
 	"log/slog"
 	"net"
 	"net/http"
 	"os"
 	"os/signal"
+	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -37,9 +40,9 @@ func main() {
 	api := httpclient.New(c.ImmichURL)
 	api.AdminKey = c.AdminKey
 	api.ReadOnly = c.DryRun
-	version, err := api.Version(context.Background())
-	if err != nil || !strings.HasPrefix(version, "3.") {
-		log.Error("unsupported Immich API version", "version", version, "error", err)
+	version, err := checkImmichVersion(context.Background(), api, c.ImmichAllowedMajors)
+	if err != nil {
+		log.Error("Immich API version check failed", "error", err)
 		os.Exit(1)
 	}
 	r := reconcile.New(c, db, api, log)
@@ -127,6 +130,19 @@ func main() {
 	if err := db.Close(); err != nil {
 		log.Warn("database close failed", "error", err)
 	}
+}
+
+func checkImmichVersion(ctx context.Context, api *httpclient.Client, allowedMajors []int) (string, error) {
+	version, err := api.Version(ctx)
+	if err != nil {
+		return "", fmt.Errorf("read Immich API version: %w", err)
+	}
+	majorText, _, _ := strings.Cut(version, ".")
+	major, err := strconv.Atoi(majorText)
+	if err != nil || !slices.Contains(allowedMajors, major) {
+		return "", fmt.Errorf("Immich API version %s is excluded by immich_allowed_majors %v", version, allowedMajors)
+	}
+	return version, nil
 }
 
 func runPolling(ctx context.Context, interval time.Duration, cycle func()) {

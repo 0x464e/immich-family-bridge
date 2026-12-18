@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/0x464e/immich-family-bridge/internal/domain"
@@ -80,8 +81,36 @@ members:
 			if c.TogetherAlbumName != "Together" {
 				t.Fatalf("TogetherAlbumName=%q, want default Together", c.TogetherAlbumName)
 			}
+			if !slices.Equal(c.ImmichAllowedMajors, []int{3, 4}) {
+				t.Fatalf("ImmichAllowedMajors=%v, want [3, 4]", c.ImmichAllowedMajors)
+			}
 			if got, err := c.DiscoveryEvery(); err != nil || got.String() != "5m0s" {
 				t.Fatalf("DiscoveryEvery=%v, %v, want 5m", got, err)
+			}
+		})
+	}
+	for _, tc := range []struct {
+		yaml string
+		want []int
+	}{
+		{yaml: "[4, 5]", want: []int{4, 5}},
+		{yaml: "[4]", want: []int{4}},
+		{yaml: "[]"},
+		{yaml: "[0, 4]"},
+	} {
+		t.Run("allowed majors "+tc.yaml, func(t *testing.T) {
+			if err := os.WriteFile(path, []byte("immich_allowed_majors: "+tc.yaml+"\n"+base), 0600); err != nil {
+				t.Fatal(err)
+			}
+			c, err := Load(path)
+			if tc.want == nil {
+				if err == nil {
+					t.Fatal("accepted invalid immich_allowed_majors")
+				}
+				return
+			}
+			if err != nil || !slices.Equal(c.ImmichAllowedMajors, tc.want) {
+				t.Fatalf("ImmichAllowedMajors=%v, err=%v, want %v", c.ImmichAllowedMajors, err, tc.want)
 			}
 		})
 	}
@@ -118,7 +147,8 @@ func TestSourceMappingsAndValidation(t *testing.T) {
 	}
 	c := Config{
 		FamilyID: "family", ImmichURL: "http://immich-server:2283/api", AdminKeyEnv: "ADMIN_KEY", AdminKey: "secret",
-		SourceRoot: media, SourceMappings: []SourceMapping{{ImmichRoot: "/data", LocalRoot: upload}, {ImmichRoot: "/external", LocalRoot: external}},
+		ImmichAllowedMajors: []int{3, 4},
+		SourceRoot:          media, SourceMappings: []SourceMapping{{ImmichRoot: "/data", LocalRoot: upload}, {ImmichRoot: "/external", LocalRoot: external}},
 		BridgeRoot: bridge, ImmichBridgeRoot: "/bridge", Database: filepath.Join(t.TempDir(), "bridge.sqlite"),
 		APITokenEnv: "API_TOKEN", APIToken: "secret", ForwardAuthTokenEnv: "FORWARDAUTH_TOKEN", ForwardAuthToken: "secret", PollInterval: "30s", TogetherAlbumName: "Together",
 		Members: []domain.Member{{ID: "alice", UserID: "u1", LibraryID: "l1", KeyEnv: "KEY1", Key: "secret"}, {ID: "bob", UserID: "u2", LibraryID: "l2", KeyEnv: "KEY2", Key: "secret"}},
