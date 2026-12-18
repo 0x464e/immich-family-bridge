@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.2](https://github.com/0x464e/immich-family-bridge/compare/v0.4.1...v0.4.2) (2026-12-18)
+
+
+### Features
+
+* make allowed Immich API major versions configurable ([#8](https://github.com/0x464e/immich-family-bridge/issues/8)) ([7568c15](https://github.com/0x464e/immich-family-bridge/commit/7568c15837aa87962ef387b85bd062e673d5095b))
+
 ## [0.4.1](https://github.com/0x464e/immich-family-bridge/compare/v0.4.0...v0.4.1) (2026-11-04)
 
 
